@@ -35,6 +35,8 @@ TMP_DIR                   /tmp                                         A tempora
 SITES_CONFIG              mandatory                                    see below                                                                                   yes
 SITES_TOKEN_<SITE_NAME>   mandatory                                    A valid UNICORE auth token for this site                                                    yes
 SITES_PROXY_<SITE_NAME>   mandatory if proxy is enabled for this site  A urlfor the HTTP_PROXY/HTTPS_PROXY env variables (e.g. socks5://user:pass@proxy:port)      yes
+SHIP_LOGS_TO_ES           auto                                         Ship finished job logs to Elasticsearch: auto, true or false                                no
+ES_LOG_MAX_BYTES          10485760 (10 MiB)                            Max bytes per stream of a task log upload; the middle of an oversized one is cut            no
 ========================= ============================================ =========================================================================================== ============
 
 The default env is loaded via ``. default_env.sh``, and must enable an environment, where python is available in a suitable version, and the ``apache-airflow-task-sdk`` and ``apache-airflow-providers-git`` packages are available. All other dependencies depend on the dags to be run, but must already be included in the environment.

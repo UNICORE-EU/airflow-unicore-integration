@@ -25,9 +25,11 @@ from .job import redact_credentials
 
 logger = logging.getLogger(__name__)
 
-# These docs are indexed for good, and a batch job can print hundreds of megabytes. Keep only
-# what is worth reading and drop the middle of an oversized stream.
-DEFAULT_MAX_STREAM_BYTES = 1024 * 1024
+# These docs are indexed for good, and a batch job can print hundreds of megabytes. This is the
+# cap for one stream of one task's upload, so an upload is at most twice it. Anything above loses
+# its middle, which keeps the pointer to the untouched files in the job's working directory in the
+# log - and keeps the tail, where a crash trace lands.
+DEFAULT_MAX_STREAM_BYTES = 10 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,9 @@ def cap_stream(text: str, max_bytes: int) -> str:
     encoded = text.encode("utf-8", errors="replace")
     if len(encoded) <= max_bytes:
         return text
+    if max_bytes <= 0:
+        # slicing with a zero tail would hand back the whole text ([-0:] is every byte)
+        return f"*** {len(encoded)} bytes omitted; the complete log is in the job's working directory ***"
     head = max_bytes // 4
     dropped = len(encoded) - max_bytes
     return (

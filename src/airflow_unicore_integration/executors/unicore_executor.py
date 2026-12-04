@@ -157,20 +157,34 @@ class UnicoreExecutor(BaseExecutor):
         ]
         return logs, metalog
 
+    def _configured_stream_cap(self) -> int:
+        """
+        The per-stream cap from ``ES_LOG_MAX_BYTES``, in bytes.
+
+        Anything unparseable falls back to the default rather than breaking the executor
+        heartbeat, because this is read on the first finished task, not at startup.
+        """
+        raw = str(self.conf.get("unicore.executor", "ES_LOG_MAX_BYTES", fallback="")).strip()
+        try:
+            value = int(raw) if raw else DEFAULT_MAX_STREAM_BYTES
+        except ValueError:
+            self.log.warning(
+                "Ignoring ES_LOG_MAX_BYTES=%r, it must be a number of bytes; using %s",
+                raw,
+                DEFAULT_MAX_STREAM_BYTES,
+            )
+            value = DEFAULT_MAX_STREAM_BYTES
+        return max(value, 0)
+
     def _get_log_shipper(self) -> ElasticsearchLogShipper | None:
         """The shipper for finished job logs, or None when this deployment has no Elasticsearch."""
         if self._log_shipper is None:
             if not shipping_enabled(self.conf):
                 self._log_shipper = False
             else:
-                max_bytes = int(
-                    self.conf.get(
-                        "unicore.executor",
-                        "ES_LOG_MAX_BYTES",
-                        fallback=str(DEFAULT_MAX_STREAM_BYTES),
-                    )
+                self._log_shipper = ElasticsearchLogShipper(
+                    max_stream_bytes=self._configured_stream_cap()
                 )
-                self._log_shipper = ElasticsearchLogShipper(max_stream_bytes=max_bytes)
         return self._log_shipper if isinstance(self._log_shipper, ElasticsearchLogShipper) else None
 
     def _ship_job_logs(self, key: TaskInstanceKey, job: uc_client.Job) -> None:
